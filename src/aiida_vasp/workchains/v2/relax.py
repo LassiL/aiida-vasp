@@ -792,11 +792,12 @@ class VaspRelaxWorkChain(WorkChain, WithBuilderUpdater, ProtocolMixin):
             dof = None
         # Try to get the smearing type, there is no point to perform check if the tetrahedral smearing is used.
         if not detect_tetrahedral_method(workchain.inputs.parameters.get_dict()):
-            max_force_threshold = self.ctx.relax_settings.get('force_cutoff', 0.03)
+            max_force_threshold = self.ctx.relax_settings.get('force_cutoff')
             actual_max_force = get_maximum_force(workchain.outputs.misc['forces'], dof=dof)
             if (
                 # TODO: Make this check part of the convergence cycle?
-                actual_max_force > max(max_force_threshold * 1.5, max_force_threshold + 0.001)
+                max_force_threshold is not None
+                and actual_max_force > max(max_force_threshold * 1.5, max_force_threshold + 0.001)
                 and self.perform_relaxation()
                 and self.ctx.do_residual_forces_check
             ):

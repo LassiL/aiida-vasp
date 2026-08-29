@@ -5,7 +5,7 @@ Module containing the OptionHolder class
 from typing import Optional
 
 from aiida.orm import Dict
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 # pylint:disable=raise-missing-from
 
@@ -101,7 +101,7 @@ class RelaxOptions(OptionContainer):
         description='The cut off energy difference when the relaxation is stopped (e.g. EDIFF)',
         default=None,
     )
-    force_cutoff: float = Field(
+    force_cutoff: Optional[float] = Field(
         description='The maximum force when the relaxation is stopped (e.g. EDIFFG)',
         default=0.03,
     )
@@ -175,6 +175,31 @@ class RelaxOptions(OptionContainer):
         description='Whether to perform residual force check after relaxation to ensure the forces are below threshold',
         default=True,
     )
+
+    @model_validator(mode='before')
+    @classmethod
+    def select_relaxation_cutoff(cls, values):
+        """Make the energy and force stopping criteria mutually exclusive.
+
+        Preserve the historical 0.03 eV/A force default when neither option is
+        supplied, while allowing an explicitly supplied energy cutoff to select
+        positive EDIFFG without also inheriting that force default.
+        """
+        if isinstance(values, dict) and values.get('energy_cutoff') is not None and 'force_cutoff' not in values:
+            values = {**values, 'force_cutoff': None}
+        return values
+
+    @model_validator(mode='after')
+    def validate_relaxation_cutoff(self):
+        """Require exactly one VASP ionic stopping criterion."""
+        selected = (self.energy_cutoff is not None) + (self.force_cutoff is not None)
+        if selected != 1:
+            raise ValueError('Exactly one of energy_cutoff and force_cutoff must be supplied.')
+        if self.energy_cutoff is not None and self.energy_cutoff <= 0:
+            raise ValueError('energy_cutoff must be positive.')
+        if self.force_cutoff is not None and self.force_cutoff <= 0:
+            raise ValueError('force_cutoff must be positive.')
+        return self
 
     # TODO: implement pyandtic checks
 

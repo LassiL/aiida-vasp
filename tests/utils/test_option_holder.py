@@ -57,3 +57,27 @@ def test_workchain_options_description(cls):
     opt = cls()
     desc = opt.aiida_description()
     assert desc
+def test_relax_options_energy_cutoff_suppresses_force_default():
+    options = RelaxOptions(energy_cutoff=1e-5)
+    assert options.energy_cutoff == 1e-5
+    assert options.force_cutoff is None
+
+
+def test_relax_options_preserves_force_default():
+    options = RelaxOptions()
+    assert options.energy_cutoff is None
+    assert options.force_cutoff == 0.03
+
+
+@pytest.mark.parametrize(
+    'values',
+    [
+        {'energy_cutoff': 1e-5, 'force_cutoff': 0.01},
+        {'energy_cutoff': None, 'force_cutoff': None},
+        {'energy_cutoff': -1e-5},
+        {'force_cutoff': -0.01},
+    ],
+)
+def test_relax_options_rejects_invalid_cutoff_selection(values):
+    with pytest.raises(ValueError):
+        RelaxOptions(**values)

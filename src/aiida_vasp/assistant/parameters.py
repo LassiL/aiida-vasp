@@ -364,19 +364,14 @@ class ParameterSetFunctions:
         if not self._relax():
             # This flag is only valid if you have enabled relaxation
             return
-        energy_cutoff = False
-        try:
-            if self._parameters.relax.energy_cutoff is not None:
-                self._incar.ediffg = self._parameters.relax.energy_cutoff
-                energy_cutoff = True
-        except AttributeError:
-            pass
-        try:
-            self._incar.ediffg = -abs(self._parameters.relax.force_cutoff)
-            if energy_cutoff:
-                raise ValueError('User supplied both a force and an energy cutoff for the relaxation. Please select.')
-        except AttributeError:
-            pass
+        energy_cutoff = getattr(self._parameters.relax, 'energy_cutoff', None)
+        force_cutoff = getattr(self._parameters.relax, 'force_cutoff', None)
+        if energy_cutoff is not None and force_cutoff is not None:
+            raise ValueError('User supplied both a force and an energy cutoff for the relaxation. Please select.')
+        if energy_cutoff is not None:
+            self._incar.ediffg = energy_cutoff
+        elif force_cutoff is not None:
+            self._incar.ediffg = -abs(force_cutoff)
 
     def set_nsw(self) -> None:
         """
