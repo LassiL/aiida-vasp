@@ -71,6 +71,7 @@ class VaspCalculation(VaspCalcBase):
     """
 
     _VASP_OUTPUT = 'vasp_output'
+    _VASP_ERROR = 'vasp_error'
     _ALWAYS_RETRIEVE_LIST = ['CONTCAR', 'OUTCAR', 'vasprun.xml', 'wannier90*', _VASP_OUTPUT]
     _query_type_string = 'vasp.vasp'
     _plugin_type_string = 'vasp.vasp'
@@ -300,9 +301,15 @@ class VaspCalculation(VaspCalcBase):
         """
         calcinfo = super().prepare_for_submission(folder)
 
-        # Combine stdout and stderr into vasp_output so that the stream parser can parse it later.
+        # Combine stdout and stderr into vasp_output by default so that the stream parser can parse it later.
+        try:
+            separate_stderr = self.inputs.settings.base.attributes.get('SEPARATE_STDERR', default=False)
+        except AttributeError:
+            separate_stderr = False
         calcinfo.codes_info[0].stdout_name = self._VASP_OUTPUT
-        calcinfo.codes_info[0].join_files = True
+        calcinfo.codes_info[0].join_files = not separate_stderr
+        if separate_stderr:
+            calcinfo.codes_info[0].stderr_name = self._VASP_ERROR
 
         # Still need the exceptions in case settings is not defined on inputs
         # Check if we want to store all always retrieve objects
@@ -320,11 +327,14 @@ class VaspCalculation(VaspCalcBase):
             )  # pylint: disable=invalid-name
         except AttributeError:
             additional_retrieve_temp_list = []
+        always_retrieve = list(self._ALWAYS_RETRIEVE_LIST)
+        if separate_stderr:
+            always_retrieve.append(self._VASP_ERROR)
         if store:
-            calcinfo.retrieve_list = list(set(self._ALWAYS_RETRIEVE_LIST + additional_retrieve_list))
+            calcinfo.retrieve_list = list(set(always_retrieve + additional_retrieve_list))
             calcinfo.retrieve_temporary_list = additional_retrieve_temp_list  # pylint: disable=invalid-name
         else:
-            calcinfo.retrieve_temporary_list = list(set(self._ALWAYS_RETRIEVE_LIST + additional_retrieve_temp_list))
+            calcinfo.retrieve_temporary_list = list(set(always_retrieve + additional_retrieve_temp_list))
             calcinfo.retrieve_list = additional_retrieve_list
         try:
             provenance_exclude_list = self.inputs.settings.base.attributes.get('PROVENANCE_EXCLUDE_LIST', default=[])

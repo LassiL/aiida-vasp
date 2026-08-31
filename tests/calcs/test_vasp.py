@@ -151,6 +151,18 @@ def test_prepare(vasp_calc, vasp_chgcar, vasp_wavecar, vasp_inputs, sandbox_fold
     assert 'WAVECAR' in [item[1] for item in calcinfo.local_copy_list]
 
 
+@pytest.mark.parametrize(['vasp_structure', 'vasp_kpoints'], [('str', 'mesh')], indirect=True)
+def test_separate_stderr(vasp_inputs, vasp_calc, sandbox_folder):
+    """The opt-in setting retrieves stderr separately without changing stdout."""
+    calc = vasp_calc(inputs=vasp_inputs(settings={'SEPARATE_STDERR': True}))
+    calcinfo = calc.prepare_for_submission(sandbox_folder)
+
+    assert calcinfo.codes_info[0].stdout_name == VaspCalculation._VASP_OUTPUT
+    assert calcinfo.codes_info[0].stderr_name == VaspCalculation._VASP_ERROR
+    assert calcinfo.codes_info[0].join_files is False
+    assert VaspCalculation._VASP_ERROR in calcinfo.retrieve_list
+
+
 @pytest.mark.parametrize(['vasp_structure', 'vasp_kpoints'], [('cif', 'mesh')], indirect=True)
 def test_verify_success(vasp_calc_and_ref):
     """Check that correct inputs are successfully verified."""
